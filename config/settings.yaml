@@ -1,0 +1,52 @@
+# Settings for the market-data pipeline and the feature engines.
+# Only public, unauthenticated Binance market-data sources are used.
+# There are no API keys anywhere in this project, by design.
+
+symbol: BTCUSDT            # USDT-M perpetual
+base_interval: 1m          # source of truth
+derived_intervals: [5m, 15m, 1h, 4h]
+
+# First month to backfill. The contract listed on 2019-09-08; earlier
+# minutes simply do not exist and are skipped.
+start_date: 2019-09-01
+
+# Relative paths are resolved against the project root.
+paths:
+  raw_dir: data/raw
+  candles_dir: data/candles
+  features_dir: data/features   # derived features, kept separate from candles
+
+# Bulk history: https://data.binance.vision (monthly zip files + SHA256).
+archive:
+  base_url: https://data.binance.vision
+  market_path: data/futures/um
+  timeout_seconds: 120
+
+# Recent period only: public klines endpoint, no authentication.
+rest:
+  base_url: https://fapi.binance.com
+  limit: 1500              # max candles per request
+  pause_seconds: 0.25      # delay between paginated requests
+  timeout_seconds: 30
+  max_retries: 5
+
+# Swing detection. A swing needs left_bars candles before it and right_bars closed candles
+# after it, and only exists from the close of the last of those right-side candles.
+features:
+  swings:
+    left_bars: 3
+    right_bars: 3
+    max_strength_lookback: 200   # how far back `strength` is measured, in candles
+    overrides: {}                # per timeframe, e.g. {4h: {left_bars: 5, right_bars: 5}}
+
+  # Liquidity levels and sweeps. Two swing highs (or lows) count as equal when their prices
+  # differ by at most this many basis points (1 bp = 0.01%) of the level price. The per-timeframe
+  # values are about a tenth of a typical candle's range on that timeframe.
+  liquidity:
+    equal_tolerance_bps: 3.0     # used for any timeframe not listed below
+    overrides: {5m: 1.5, 15m: 3.0, 1h: 6.0, 4h: 12.0}
+
+  # Fair value gaps. A gap smaller than min_gap_bps (basis points of the third candle's close)
+  # is not recorded. 0 records every gap; filter later using gap_size_bps.
+  fvg:
+    min_gap_bps: 0

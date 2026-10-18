@@ -1,0 +1,35 @@
+# Backtest execution assumptions (Phase 8). None of these changes a Phase 7 setup.
+# Every value can be overridden per run on the command line (see `smc backtest run --help`).
+#
+# LOCKED BASELINE (see "Locked assumptions" in docs/backtest.md):
+#   fill_rule THROUGH, fees 2 bps maker / 5 bps taker, slippage 0 / 0 bps.
+# The values below are that baseline. Results stored under data/backtests/ were produced with
+# it; a run with other values is a different experiment and should use another --output folder.
+# Not configurable, by design: the fill price is always the limit price (never better), a win
+# is a TP outcome, ambiguous trades are excluded from headline statistics, setups without a
+# target are evaluated with the stop only, and a missing candle during a trade ends it as
+# DATA_GAP.
+
+# How a limit entry is judged filled.
+#   THROUGH  a later candle traded strictly beyond the entry price. A touch at exactly the
+#            price is recorded but does not prove a resting limit order was filled.
+#   TOUCH    a later candle traded at the entry price.
+fill_rule: THROUGH
+
+# Fees, in basis points (1 bp = 0.01%) of the fill price, charged on each side.
+#   maker  limit fills: the entry and the target exit
+#   taker  market fills: the stop exit and the gap exit
+# 2 / 5 bps is a common base tier for USDT-margined futures. It is an assumption: check your
+# own account's current rates and change these values.
+fees:
+  maker_bps: 2.0
+  taker_bps: 5.0
+
+# Fixed slippage, in basis points, always against the trade. Not random, not volatility-based.
+#   entry  makes the entry fill worse than the limit price
+#   exit   makes every exit fill worse than the stop / target / gap price
+# 0 means fills at the stated price. A stop is a market order in practice, so a non-zero exit
+# value is the more cautious choice.
+slippage:
+  entry_bps: 0.0
+  exit_bps: 0.0
