@@ -1,9 +1,9 @@
 # Phase 10: setup-time context and setup-quality features
 
-**Status: NOT LOCKED. Stages 10A (feature register and anti-look-ahead tests) and 10B (the
-setup-feature dataset) are implemented.** No outcome has been joined to a feature, no
-association has been measured and no feature has been selected. Stages 10C onward have not
-started.
+**Status: NOT LOCKED. Stages 10A (feature register and anti-look-ahead tests), 10B (setup-feature
+dataset), and 10C (exploration analysis) are implemented.** Exploration analysis is completed
+on setup_time < 2023-01-01 UTC. No Development, Confirmation, or Forward Holdout outcomes have been
+exposed. Stage 10D (preregistration and development evaluation) has not started.
 
 Phase 10 asks whether facts known when a Phase 7 setup is created explain differences in its
 Phase 8 outcome. It is research. It changes no Phase 1-9 rule, adds no filter, trains no model
@@ -257,6 +257,28 @@ to equal the stored row when:
    stored value equals an independent calculation from candles closed by T, and rewriting the
    candles still open at T changes nothing.
 
+## Exploration analysis (stage 10C)
+
+Run by `smc analysis phase10-exploration` into `data/analysis/phase10/symbol=BTCUSDT/exploration/`:
+
+| File | Content |
+|---|---|
+| `exploration_features.csv` | all 576 evaluated tests (423 primary multiple-testing family + 4h descriptive) with sample sizes, rank correlations, quintile spreads, 95% whole-anchor bootstrap intervals, and sensitivity stability flags |
+| `exploration_quintiles.csv` | per-quintile statistics (mean net R, gross R, median net R, win rate, trade count, lower/upper quantile edges) |
+| `exploration_evidence.json` | serialized `Evidence` objects tagged strictly with `segment="EXPLORATION"` |
+| `manifest.json` | frozen dataset & register SHA-256 hashes, protocol parameters, setup & test counts, file hashes |
+| `report.md` | Markdown summary of exploration findings, candidate features, cross-timeframe consistency, Route 2 candidates, and limitations |
+
+- **Strict chronological isolation.** Only setups with `setup_time < 2023-01-01 UTC` are loaded.
+  No outcome from Development, Confirmation, or Forward Holdout is read or joined.
+- **Freeze validation.** The dataset and register hashes are validated before backtest outcomes
+  are introduced. If either hash differs from the frozen values, execution aborts.
+- **Minimum sample.** 300 resolved trades per test required to be evaluable.
+- **Whole-anchor bootstrap.** 1,000 resamples with protocol seed 20250101, resampling clusters
+  of setups sharing the same anchor event.
+- **Sensitivities.** Spread sign stability evaluated across 0, 2, 5, 10 bps fees and 1, 2 bps
+  slippage per side.
+
 ## Verdict rules (used from stage 10D on)
 
 | Label | Requirement |
@@ -286,6 +308,7 @@ preregistration.
 | 12 Phase 1-9 fingerprints | `tests/phase10/test_phase10_locked.py` |
 | 13 register completeness and scope validation | `tests/phase10/test_phase10_register.py` |
 | stage 10B: dataset contents, missing values, reproducibility, freeze validation, no outcome read, audit, command line | `tests/phase10/test_phase10_dataset.py` |
+| stage 10C: exploration analysis, freeze validation, chronological isolation, bootstrap determinism, minimum sample, sensitivities, CLI | `tests/phase10/test_phase10_exploration.py` |
 
 The statistical tools (rank correlation, quantile spread, outcome shuffle, Benjamini-Hochberg,
 Holm) exist so that tests 9 and 10 can prove the contracts on synthetic numbers. They have not

@@ -1,6 +1,6 @@
 """Command line interface: `smc data backfill | update | verify | info`, `smc features
-swings | structure | liquidity | fvg | ob | setups`, `smc backtest run`, `smc analysis phase9`,
-`smc datasets setup-features | verify | audit`.
+swings | structure | liquidity | fvg | ob | setups`, `smc backtest run`, `smc analysis
+phase9 | phase10-exploration`, `smc datasets setup-features | verify | audit`.
 
 Market-data collection and analysis only. Nothing here places, modifies or cancels orders.
 """
@@ -24,6 +24,11 @@ from smc.backtest.engine import build_backtest
 from smc.backtest.models import load_backtest_config
 from smc.config import Settings, load_settings
 from smc.datasets.audit import audit_setup_features
+from smc.datasets.exploration import (
+    compute_exploration_analysis,
+    exploration_dir,
+    write_exploration_analysis,
+)
 from smc.datasets.store import (
     DatasetError,
     compute_setup_features,
@@ -825,6 +830,53 @@ def analysis_phase9(
         write_phase9(result, directory, build_report(result))
         typer.echo(f"stored: {directory}  (report.md and CSV tables)")
     typer.echo("Descriptive research on past data. No group is a validated edge.")
+
+
+@analysis_app.command("phase10-exploration")
+def analysis_phase10_exploration(
+    config: ConfigOption = None,
+    timeframe: TimeframeOption = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            help="Output folder (default: data/analysis/phase10/symbol=<SYMBOL>/exploration)."
+        ),
+    ] = None,
+    dry_run: DryRunOption = False,
+) -> None:
+    """Explore 48 registered candidate features on exploration segment (< 2023-01-01).
+
+    Validates that the frozen dataset and register have not changed before outcomes are loaded.
+    No Development, Confirmation, or Forward Holdout outcome is read or joined.
+    """
+    settings = _load(config)
+    timeframes = _timeframes_arg(settings, timeframe)
+    try:
+        result = compute_exploration_analysis(settings, timeframes)
+    except (DatasetError, FileNotFoundError) as exc:
+        typer.echo(f"Phase 10 exploration cannot run: {exc}", err=True)
+        raise typer.Exit(1) from exc
+
+    m = result.manifest
+    typer.echo(
+        f"Stage 10C exploration: setups={m['counts']['total_exploration_setups']:,}  "
+        f"resolved={m['counts']['total_exploration_resolved']:,}  "
+        f"tests={m['counts']['total_tests_evaluated']:,}  "
+        f"dataset={m['dataset_sha256'][:16]}"
+    )
+    directory = exploration_dir(settings, output)
+    if dry_run:
+        typer.echo("not stored (dry run)")
+    else:
+        write_exploration_analysis(result, directory)
+        typer.echo(
+            f"stored: {directory}  "
+            "(report.md, exploration_features.csv, exploration_quintiles.csv, "
+            "exploration_evidence.json)"
+        )
+    typer.echo(
+        "Exploration research on past data (< 2023-01-01). No candidate is a validated edge."
+    )
 
 
 DatasetOutputOption = Annotated[
